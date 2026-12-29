@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VectorLab — Play with Embeddings</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+  <style>
+    :root {
+      --bg: #070f1a; --panel: #0f1b2d; --panel-2: #15253d; --border: #233857;
+      --text: #e2f1ff; --muted: #8aa5c7; --accent: #22d3ee; --accent-2: #818cf8;
+      --hot: #fb7185; --warm: #fbbf24; --cold: #60a5fa; --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top left, #083344 0%, var(--bg) 45%);
+      color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      background: rgba(7, 15, 26, 0.9); backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 900; color: #070f1a; font-size: 1.05rem;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
+    main {
+      flex: 1; max-width: 900px; width: 100%; margin: 0 auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .toolbar {
+      display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 0.86rem;
+    }
+    .tab.active { background: var(--accent); color: #070f1a; border-color: var(--accent); }
+    select, input[type="text"] {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; font-size: 0.94rem;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    }
+    .equation {
+      display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+      margin: 14px 0 20px; font-size: 1.35rem; font-weight: 800;
+    }
+    .term {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 16px; color: var(--accent);
+    }
+    .op { color: var(--muted); font-size: 1.5rem; }
+    .unknown { border: 2px dashed var(--accent-2); color: var(--accent-2); background: rgba(129,140,248,0.1); }
+    form.row { display: flex; gap: 10px; flex-wrap: wrap; }
+    form.row input { flex: 1; min-width: 200px; }
+    button.btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #070f1a;
+      border: none; border-radius: 9px; padding: 11px 20px; font-weight: 800; cursor: pointer; font-size: 0.92rem;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status { font-size: 0.86rem; color: var(--muted); margin-top: 10px; }
+    .status.error { color: #fca5a5; }
+    .guess-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+    .guess {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+      display: grid; grid-template-columns: 140px 1fr 78px; gap: 12px; align-items: center; font-size: 0.9rem;
+    }
+    .meter { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    footer {
+      text-align: center; padding: 12px 24px 20px; color: var(--muted); font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+    }
+    footer img { height: 26px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">v&#8407;</div>
+      <div>
+        <h1>VectorLab</h1>
+        <p>Word algebra &amp; semantic guessing powered by real embeddings</p>
+      </div>
+    </div>
+    <polli-connect id="connect" budget="5" expiry="7" label="Sign in with Pollinations"></polli-connect>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="tab active" id="tabAlgebra">Vector Algebra (A − B + C)</button>
+        <button class="tab" id="tabHotCold">Semantic Hot / Cold</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select id="model">
+          <option value="openai/text-embedding-3-small">text-embedding-3-small (quest credit)</option>
+          <option value="cohere/embed-v5.0-fast">embed-v5.0-fast (quest credit)</option>
+          <option value="openai/text-embedding-3-large">text-embedding-3-large (quest credit)</option>
+        </select>
+        <button class="tab" id="nextBtn">Next Puzzle</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="algebraView">
+        <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);text-align:center;">Solve the real embedding equation (cosine similarity)</div>
+        <div class="equation">
+          <span class="term" id="eqA">King</span>
+          <span class="op">&minus;</span>
+          <span class="term" id="eqB">Man</span>
+          <span class="op">+</span>
+          <span class="term" id="eqC">Woman</span>
+          <span class="op">&approx;</span>
+          <span class="term unknown">?</span>
+        </div>
+      </div>
+
+      <div id="hotColdView" style="display:none;text-align:center;margin-bottom:16px;">
+        <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);">Hidden Concept Challenge</div>
+        <div style="font-size:1.35rem;font-weight:800;margin:8px 0;" id="hcHint">Category: Nature &amp; Science</div>
+        <div style="font-size:0.88rem;color:var(--muted);">Guess any English word — real cosine similarity tells you how close you are!</div>
+      </div>
+
+      <form class="row" id="guessForm">
+        <input id="guessInput" type="text" placeholder="Type your word guess (e.g. queen, sushi, telescope)..." autocomplete="off" />
+        <button id="guessBtn" class="btn" type="submit">Measure Similarity</button>
+      </form>
+      <div id="status" class="status">Sign in with Pollinations above to compute live embeddings on quest credit (`POST /v1/embeddings`).</div>
+
+      <div id="guesses" class="guess-list"></div>
+    </div>
+  </main>
+
+  <footer>
+    100% browser-side &middot; Powered by Pollinations `/v1/embeddings` &middot; Default model runs on quest credit<br />
+    <a href="https://pollinations.ai/?ref=badge" target="_blank" rel="noopener">
+      <img src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg" alt="Made with pollinations.ai" />
+    </a>
+  </footer>
+
+  <script>
+    const ALGEBRA_PUZZLES = [
+      { a: "King", b: "Man", c: "Woman", target: "Queen" },
+      { a: "Paris", b: "France", c: "Japan", target: "Tokyo" },
+      { a: "Puppy", b: "Dog", c: "Cat", target: "Kitten" },
+      { a: "Espresso", b: "Italy", c: "Japan", target: "Matcha" },
+      { a: "Winter", b: "Snow", c: "Summer", target: "Sun" },
+      { a: "Painter", b: "Brush", c: "Writer", target: "Pen" }
+    ];
+    const HOTCOLD_PUZZLES = [
+      { category: "Nature & Weather", target: "volcano" },
+      { category: "Everyday Object", target: "umbrella" },
+      { category: "Space & Science", target: "telescope" },
+      { category: "Food & Drink", target: "cinnamon" },
+      { category: "Music", target: "violin" }
+    ];
+
+    let mode = "algebra";
+    let pIndex = 0;
+    let cachedGoal = null;
+    let cachedKey = "";
+    let attempts = [];
+
+    const connectEl = document.getElementById("connect");
+    const modelEl = document.getElementById("model");
+    const tabAlgebra = document.getElementById("tabAlgebra");
+    const tabHotCold = document.getElementById("tabHotCold");
+    const nextBtn = document.getElementById("nextBtn");
+    const algebraView = document.getElementById("algebraView");
+    const hotColdView = document.getElementById("hotColdView");
+    const guessForm = document.getElementById("guessForm");
+    const guessInput = document.getElementById("guessInput");
+    const guessBtn = document.getElementById("guessBtn");
+    const statusEl = document.getElementById("status");
+    const guessesEl = document.getElementById("guesses");
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function cosine(u, v) {
+      let dot = 0, nu = 0, nv = 0;
+      for (let i = 0; i < u.length; i++) {
+        dot += u[i] * v[i];
+        nu += u[i] * u[i];
+        nv += v[i] * v[i];
+      }
+      return dot / (Math.sqrt(nu) * Math.sqrt(nv) || 1);
+    }
+
+    async function embed(key, inputs) {
+      const res = await fetch("https://gen.pollinations.ai/v1/embeddings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify({ model: modelEl.value, input: inputs })
+      });
+      if (!res.ok) throw new Error(`Embeddings HTTP ${res.status}: ${(await res.text()).slice(0, 180)}`);
+      const data = await res.json();
+      return data.data.map(d => d.embedding);
+    }
+
+    function resetBoard() {
+      cachedGoal = null;
+      cachedKey = "";
+      attempts = [];
+      guessesEl.textContent = "";
+      if (mode === "algebra") {
+        const p = ALGEBRA_PUZZLES[pIndex % ALGEBRA_PUZZLES.length];
+        document.getElementById("eqA").textContent = p.a;
+        document.getElementById("eqB").textContent = p.b;
+        document.getElementById("eqC").textContent = p.c;
+        algebraView.style.display = "block";
+        hotColdView.style.display = "none";
+      } else {
+        const p = HOTCOLD_PUZZLES[pIndex % HOTCOLD_PUZZLES.length];
+        document.getElementById("hcHint").textContent = `Category: ${p.category}`;
+        algebraView.style.display = "none";
+        hotColdView.style.display = "block";
+      }
+    }
+
+    function renderGuesses() {
+      guessesEl.textContent = "";
+      const sorted = [...attempts].sort((a, b) => b.sim - a.sim);
+      sorted.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "guess";
+        const word = document.createElement("strong");
+        word.textContent = item.word;
+        const meter = document.createElement("div");
+        meter.className = "meter";
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        const pct = Math.max(0, Math.min(100, Math.round(item.sim * 100)));
+        fill.style.width = pct + "%";
+        fill.style.background = item.solved ? "var(--ok)" : pct >= 70 ? "var(--hot)" : pct >= 45 ? "var(--warm)" : "var(--cold)";
+        meter.appendChild(fill);
+        const score = document.createElement("span");
+        score.style.textAlign = "right";
+        score.style.fontWeight = "700";
+        score.style.color = item.solved ? "var(--ok)" : "var(--text)";
+        score.textContent = item.solved ? "EXACT!" : pct + "%";
+        row.append(word, meter, score);
+        guessesEl.appendChild(row);
+      });
+    }
+
+    guessForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = connectEl && connectEl.apiKey ? connectEl.apiKey : "";
+      if (!key) return setStatus("Please sign in with Pollinations first.", true);
+      const word = guessInput.value.trim();
+      if (!word) return;
+
+      guessBtn.disabled = true;
+      setStatus("Computing vector similarity...");
+      try {
+        const puzzleKey = `${mode}:${pIndex}:${modelEl.value}`;
+        const p = mode === "algebra"
+          ? ALGEBRA_PUZZLES[pIndex % ALGEBRA_PUZZLES.length]
+          : HOTCOLD_PUZZLES[pIndex % HOTCOLD_PUZZLES.length];
+
+        if (!cachedGoal || cachedKey !== puzzleKey) {
+          if (mode === "algebra") {
+            const [va, vb, vc] = await embed(key, [p.a, p.b, p.c]);
+            cachedGoal = va.map((x, i) => x - vb[i] + vc[i]);
+          } else {
+            const [vt] = await embed(key, [p.target]);
+            cachedGoal = vt;
+          }
+          cachedKey = puzzleKey;
+        }
+
+        const [vg] = await embed(key, [word]);
+        const sim = cosine(cachedGoal, vg);
+        const solved = word.toLowerCase() === p.target.toLowerCase() || sim >= 0.96;
+        attempts.push({ word, sim: solved ? 1 : sim, solved });
+        guessInput.value = "";
+        renderGuesses();
+        setStatus(solved
+          ? `Solved! "${p.target}" matches the embedding vector!`
+          : `Similarity: ${Math.round(sim * 100)}% — keep refining!`);
+      } catch (err) {
+        setStatus("Error: " + err.message, true);
+      } finally {
+        guessBtn.disabled = false;
+        guessInput.focus();
+      }
+    });
+
+    tabAlgebra.addEventListener("click", () => {
+      mode = "algebra"; pIndex = 0;
+      tabAlgebra.classList.add("active"); tabHotCold.classList.remove("active");
+      resetBoard();
+    });
+    tabHotCold.addEventListener("click", () => {
+      mode = "hotcold"; pIndex = 0;
+      tabHotCold.classList.add("active"); tabAlgebra.classList.remove("active");
+      resetBoard();
+    });
+    nextBtn.addEventListener("click", () => { pIndex += 1; resetBoard(); });
+    modelEl.addEventListener("change", () => { cachedGoal = null; });
+
+    resetBoard();
+  </script>
+</body>
+</html>
